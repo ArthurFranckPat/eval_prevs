@@ -1,0 +1,43 @@
+# Eval Prevs
+
+Pipeline Python pour évaluer la précision des prévisions clients à la maille hebdomadaire.
+
+Hypothèses V1:
+- réalisé = `Qté commande`
+- date réelle = `Date livraison demandée`
+- agrégation = `week-ending-friday`
+- règle principale de sélection de snapshot = `latest_snapshot_before_period`
+
+## Lancer le calcul
+
+```powershell
+py -3 -m eval_prevs.run --output-dir .\out\latest
+```
+
+Options utiles:
+
+```powershell
+py -3 -m eval_prevs.run --output-dir .\out\latest --tolerance 0.2
+py -3 -m eval_prevs.run --output-dir .\out\lag56 --selection-rule fixed_lag_days --fixed-lag-days 56
+py -3 -m eval_prevs.run --output-dir .\out\all --selection-rule all_snapshots
+```
+
+## Sorties
+
+- `comparison.csv`: rapprochement détaillé article + semaine
+- `metrics_global.csv`: synthèse globale
+- `metrics_by_article.csv`: métriques par article
+- `metrics_by_horizon.csv`: métriques par bucket d’horizon
+- `metrics_by_snapshot.csv`: métriques par snapshot retenu
+- `coverage_report.csv`: couverture du rapprochement
+- `quality_report.json`: contrôles de qualité et volumes exclus
+- `run_manifest.json`: paramètres figés du run
+
+## Définitions
+
+- `WAPE = sum(abs(f-a)) / sum(a)`
+- `BIAIS = sum(f-a) / sum(a)`
+- `MAPE = mean(abs(f-a) / a)` ; diagnostic uniquement
+- `% lignes dans tolerance = count(APE <= tolerance) / count(lignes appariées)`
+- `coverage_lines = matched_actual_periods / eligible_actual_periods`
+- `coverage_volume = actual_volume_matched / actual_volume_eligible`
