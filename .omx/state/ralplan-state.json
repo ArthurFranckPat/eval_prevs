@@ -1,0 +1,11 @@
+{
+  "active": true,
+  "mode": "ralplan",
+  "current_phase": "planning",
+  "started_at": "2026-04-09T15:02:37.768Z",
+  "updated_at": "2026-04-09T15:20:12.831Z",
+  "thread_id": "019d72c0-439a-7c61-97b0-dccd220757e7",
+  "turn_id": "019d72c4-2078-7873-9136-0b7c99a43c2e",
+  "iteration": 15,
+  "last_turn_at": "2026-04-09T15:21:04.340Z"
+}
