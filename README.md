@@ -13,6 +13,7 @@ Hypothèses V1:
 ```powershell
 py -3 -m eval_prevs.run --output-dir .\out\latest
 py -3 -m eval_prevs.run --output-dir .\out\mars-2026 --reporting-month 2026-03
+py -3 -m eval_prevs.report --reporting-month 2026-03 --top 10 --min-periods 3
 ```
 
 Options utiles:
@@ -34,6 +35,9 @@ py -3 -m eval_prevs.run --output-dir .\out\all --selection-rule all_snapshots
 - `coverage_report.csv`: couverture du rapprochement
 - `quality_report.json`: contrôles de qualité et volumes exclus
 - `run_manifest.json`: paramètres figés du run
+- `article_ranking_best.csv`: meilleurs articles selon le filtre métier du report
+- `article_ranking_worst.csv`: articles les moins bien prévus selon le filtre métier du report
+- `report_summary.json`: synthèse mensuelle prête à consommer
 
 ## Définitions
 
@@ -53,3 +57,11 @@ py -3 -m eval_prevs.run --output-dir .\out\mars-2026 --reporting-month 2026-03
 ```
 
 Le mois est interprété comme le mois de la semaine de reporting `week-ending-friday`.
+
+Pour répondre à des questions comme "quels articles sont les mieux prévus en mars 2026 ?" ou "quels sont les plus mal prévus ?", utiliser:
+
+```powershell
+py -3 -m eval_prevs.report --reporting-month 2026-03 --top 10 --min-periods 3
+```
+
+Le filtre `--min-periods` évite qu’un article vu une seule fois domine artificiellement les classements.

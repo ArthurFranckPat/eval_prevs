@@ -38,6 +38,10 @@ def parse_forecast_snapshot(path: Path) -> date:
 
 def json_ready(value: object) -> object:
     """Convert pandas/numpy/date values to JSON-compatible primitives."""
+    if isinstance(value, dict):
+        return {key: json_ready(inner_value) for key, inner_value in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_ready(item) for item in value]
     if isinstance(value, (datetime, date)):
         return value.isoformat()
     if isinstance(value, pd.Timestamp):

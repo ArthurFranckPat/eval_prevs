@@ -7,6 +7,7 @@ from pathlib import Path
 
 from eval_prevs.engine import run_pipeline
 from eval_prevs.metrics import horizon_bucket
+from eval_prevs.reporting import build_article_rankings
 from eval_prevs.utils import parse_number, week_ending_friday
 
 
@@ -119,6 +120,27 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(len(result.comparison), 1)
             self.assertEqual(result.metrics_global.iloc[0]["matched_actual_periods"], 1)
             self.assertEqual(result.metrics_by_month.iloc[0]["reporting_month"], "2026-03")
+
+    def test_article_rankings_respect_min_periods(self) -> None:
+        import pandas as pd
+
+        metrics = pd.DataFrame(
+            [
+                {"article": "A", "matched_actual_periods": 1, "actual_qty_sum": 100.0, "wape": 0.0, "bias": 0.0, "pct_lines_in_tolerance": 1.0},
+                {"article": "B", "matched_actual_periods": 3, "actual_qty_sum": 300.0, "wape": 0.1, "bias": 0.0, "pct_lines_in_tolerance": 1.0},
+                {"article": "C", "matched_actual_periods": 4, "actual_qty_sum": 400.0, "wape": 0.5, "bias": 0.2, "pct_lines_in_tolerance": 0.25},
+            ]
+        )
+
+        best, worst = build_article_rankings(
+            metrics,
+            top_n=10,
+            min_periods=3,
+            min_actual_volume=0.0,
+        )
+
+        self.assertEqual(best["article"].tolist(), ["B", "C"])
+        self.assertEqual(worst["article"].tolist(), ["C", "B"])
 
 
 if __name__ == "__main__":
