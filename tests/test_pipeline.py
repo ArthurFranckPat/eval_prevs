@@ -64,6 +64,7 @@ class PipelineTests(unittest.TestCase):
             )
 
             self.assertEqual(len(result.comparison), 3)
+            self.assertEqual(sorted(result.metrics_by_month["reporting_month"].tolist()), ["2025-10"])
             a1_week1 = result.comparison.loc[
                 (result.comparison["article"] == "A1")
                 & (result.comparison["week_end"].astype(str) == "2025-10-03")
@@ -88,6 +89,36 @@ class PipelineTests(unittest.TestCase):
             quality_report = json.loads((output_dir / "quality_report.json").read_text(encoding="utf-8"))
             self.assertEqual(quality_report["forecast_files_count"], 2)
             self.assertEqual(quality_report["common_articles_count"], 2)
+
+    def test_pipeline_reporting_month_filter(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir_name:
+            temp_dir = Path(temp_dir_name)
+            forecast_dir = temp_dir / "prevs"
+            forecast_dir.mkdir()
+            actual_file = temp_dir / "ZOTIF.csv"
+            output_dir = temp_dir / "out"
+
+            forecast_content = (
+                "SOS;AE1;A1;27032026;100.000 ;000000000000000A1\n"
+                "SOS;AE1;A1;03042026;90.000 ;000000000000000A1\n"
+            )
+            actual_content = "\"N° commande\";\"Type commande\";\"Pays\";\"Client\";\"Article\";\"Date commande\";\"Qté commande\";\"Date livraison demandée\";\"Date livraison acceptée\";\"Date expédition réelle\";\"Date expédition demandée\";\"Qté totale livrée\";\"Date dernier BL\";\"Nb BL\";\"In Full?\";\"On Time?\";\"OTIF?\";\"\"\n" \
+                "\"C1\";\"NOR\";\"FR\";\"Client\";\"A1\";\"01/03/2026\";100;\"27/03/2026\";\"27/03/2026\";\"27/03/2026\";\"27/03/2026\";100;\"27/03/2026\";1;\"OUI\";\"OUI\";\"OUI\";\n" \
+                "\"C2\";\"NOR\";\"FR\";\"Client\";\"A1\";\"01/03/2026\";90;\"03/04/2026\";\"03/04/2026\";\"03/04/2026\";\"03/04/2026\";90;\"03/04/2026\";1;\"OUI\";\"OUI\";\"OUI\";\n"
+
+            (forecast_dir / "AG1050_20260301230052.CSV").write_text(forecast_content, encoding="utf-8")
+            actual_file.write_text(actual_content, encoding="cp1252")
+
+            result = run_pipeline(
+                forecast_dir=forecast_dir,
+                actual_file=actual_file,
+                output_dir=output_dir,
+                reporting_month="2026-03",
+            )
+
+            self.assertEqual(len(result.comparison), 1)
+            self.assertEqual(result.metrics_global.iloc[0]["matched_actual_periods"], 1)
+            self.assertEqual(result.metrics_by_month.iloc[0]["reporting_month"], "2026-03")
 
 
 if __name__ == "__main__":

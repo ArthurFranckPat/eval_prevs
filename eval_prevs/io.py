@@ -43,6 +43,7 @@ def load_forecasts(forecast_dir: Path) -> tuple[pd.DataFrame, dict[str, object]]
     forecast["article_padded"] = forecast["article_padded"].fillna("").map(normalize_article)
     forecast["target_date"] = pd.to_datetime(forecast["target_date"], format="%d%m%Y").dt.date
     forecast["week_end"] = forecast["target_date"].map(week_ending_friday)
+    forecast["reporting_month"] = pd.to_datetime(forecast["week_end"]).dt.strftime("%Y-%m")
     forecast["forecast_qty"] = forecast["forecast_qty"].map(parse_number)
     forecast["horizon_days"] = (pd.to_datetime(forecast["week_end"]) - pd.to_datetime(forecast["snapshot_date"])).dt.days
     forecast["has_positive_qty"] = forecast["forecast_qty"] > 0
@@ -56,14 +57,24 @@ def load_forecasts(forecast_dir: Path) -> tuple[pd.DataFrame, dict[str, object]]
 
     aggregated = (
         forecast.groupby(
-            ["snapshot_date", "forecast_type", "site", "article", "article_padded", "target_date", "week_end", "horizon_days"],
+            [
+                "snapshot_date",
+                "forecast_type",
+                "site",
+                "article",
+                "article_padded",
+                "target_date",
+                "week_end",
+                "reporting_month",
+                "horizon_days",
+            ],
             dropna=False,
             as_index=False,
         )["forecast_qty"]
         .sum()
     )
     collapsed = (
-        aggregated.groupby(["snapshot_date", "article", "week_end", "horizon_days"], as_index=False)
+        aggregated.groupby(["snapshot_date", "article", "week_end", "reporting_month", "horizon_days"], as_index=False)
         .agg(
             forecast_qty=("forecast_qty", "sum"),
             forecast_rows=("forecast_qty", "size"),
@@ -93,12 +104,13 @@ def load_actuals(actual_file: Path) -> tuple[pd.DataFrame, dict[str, object]]:
     raw["Date livraison demandée"] = pd.to_datetime(raw["Date livraison demandée"], format="%d/%m/%Y").dt.date
     raw["Qté commande"] = raw["Qté commande"].map(parse_number)
     raw["week_end"] = raw["Date livraison demandée"].map(week_ending_friday)
+    raw["reporting_month"] = pd.to_datetime(raw["week_end"]).dt.strftime("%Y-%m")
     raw["actual_qty"] = raw["Qté commande"]
 
     nonpositive_rows = int((raw["actual_qty"] <= 0).sum())
     eligible = raw.loc[raw["actual_qty"] > 0].copy()
     actuals = (
-        eligible.groupby(["Article", "week_end"], as_index=False)["actual_qty"]
+        eligible.groupby(["Article", "week_end", "reporting_month"], as_index=False)["actual_qty"]
         .sum()
         .rename(columns={"Article": "article"})
     )

@@ -17,6 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tolerance", type=float, default=0.2)
     parser.add_argument("--selection-rule", choices=SUPPORTED_SELECTION_RULES, default=PRIMARY_SELECTION_RULE)
     parser.add_argument("--fixed-lag-days", type=int, default=None)
+    parser.add_argument("--reporting-month", type=str, default=None, help="Filter to a reporting month in YYYY-MM")
     return parser
 
 
@@ -30,9 +31,12 @@ def main() -> None:
         tolerance=args.tolerance,
         selection_rule=args.selection_rule,
         fixed_lag_days=args.fixed_lag_days,
+        reporting_month=args.reporting_month,
     )
     print("Run completed")
     print(result.metrics_global.to_string(index=False))
+    if args.reporting_month:
+        print(f"Reporting month: {args.reporting_month}")
 
 
 if __name__ == "__main__":

@@ -76,6 +76,7 @@ def build_metric_tables(frame: pd.DataFrame, eligible: pd.DataFrame, tolerance: 
 
     by_article = summarize_by("article")
     by_horizon = summarize_by("horizon_bucket")
+    by_month = summarize_by("reporting_month")
     by_snapshot = summarize_by("snapshot_date")
 
     return {
@@ -83,5 +84,6 @@ def build_metric_tables(frame: pd.DataFrame, eligible: pd.DataFrame, tolerance: 
         "metrics_global": global_metrics,
         "metrics_by_article": by_article,
         "metrics_by_horizon": by_horizon,
+        "metrics_by_month": by_month,
         "metrics_by_snapshot": by_snapshot,
     }

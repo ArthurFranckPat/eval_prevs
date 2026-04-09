@@ -12,6 +12,7 @@ Hypothèses V1:
 
 ```powershell
 py -3 -m eval_prevs.run --output-dir .\out\latest
+py -3 -m eval_prevs.run --output-dir .\out\mars-2026 --reporting-month 2026-03
 ```
 
 Options utiles:
@@ -28,6 +29,7 @@ py -3 -m eval_prevs.run --output-dir .\out\all --selection-rule all_snapshots
 - `metrics_global.csv`: synthèse globale
 - `metrics_by_article.csv`: métriques par article
 - `metrics_by_horizon.csv`: métriques par bucket d’horizon
+- `metrics_by_month.csv`: métriques par mois de reporting (`week-ending-friday` en `YYYY-MM`)
 - `metrics_by_snapshot.csv`: métriques par snapshot retenu
 - `coverage_report.csv`: couverture du rapprochement
 - `quality_report.json`: contrôles de qualité et volumes exclus
@@ -41,3 +43,13 @@ py -3 -m eval_prevs.run --output-dir .\out\all --selection-rule all_snapshots
 - `% lignes dans tolerance = count(APE <= tolerance) / count(lignes appariées)`
 - `coverage_lines = matched_actual_periods / eligible_actual_periods`
 - `coverage_volume = actual_volume_matched / actual_volume_eligible`
+
+## Lecture métier
+
+Pour répondre à une question comme "quelle est la fiabilité des prévisions pour mars 2026 ?", utiliser:
+
+```powershell
+py -3 -m eval_prevs.run --output-dir .\out\mars-2026 --reporting-month 2026-03
+```
+
+Le mois est interprété comme le mois de la semaine de reporting `week-ending-friday`.

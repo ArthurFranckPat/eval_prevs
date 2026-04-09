@@ -22,6 +22,7 @@ class PipelineResult:
     metrics_global: pd.DataFrame
     metrics_by_article: pd.DataFrame
     metrics_by_horizon: pd.DataFrame
+    metrics_by_month: pd.DataFrame
     metrics_by_snapshot: pd.DataFrame
     coverage_report: pd.DataFrame
     quality_report: dict[str, Any]
@@ -33,13 +34,29 @@ def _select_eligible_actuals(actuals: pd.DataFrame, forecasts: pd.DataFrame) -> 
     return actuals.loc[actuals["article"].isin(common_articles)].copy()
 
 
+def _filter_reporting_month(
+    actuals: pd.DataFrame,
+    forecasts: pd.DataFrame,
+    reporting_month: str | None,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    if reporting_month is None:
+        return actuals, forecasts
+    actuals = actuals.loc[actuals["reporting_month"] == reporting_month].copy()
+    forecasts = forecasts.loc[forecasts["reporting_month"] == reporting_month].copy()
+    return actuals, forecasts
+
+
 def _select_vintages(
     forecasts: pd.DataFrame,
     actuals: pd.DataFrame,
     selection_rule: str,
     fixed_lag_days: int | None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    comparison = actuals.merge(forecasts, on=["article", "week_end"], how="left")
+    comparison = actuals.merge(
+        forecasts,
+        on=["article", "week_end", "reporting_month"],
+        how="left",
+    )
     comparison = comparison.loc[comparison["snapshot_date"].notna()].copy()
     comparison = comparison.loc[comparison["snapshot_date"] <= comparison["week_end"]].copy()
 
@@ -70,14 +87,24 @@ def _select_vintages(
 
 
 def _build_coverage_report(eligible_actuals: pd.DataFrame, comparison: pd.DataFrame, forecasts: pd.DataFrame) -> pd.DataFrame:
-    matched_keys = comparison[["article", "week_end"]].drop_duplicates()
-    eligible_keys = eligible_actuals[["article", "week_end", "actual_qty"]].drop_duplicates()
-    matched_actuals = eligible_keys.merge(matched_keys, on=["article", "week_end"], how="inner")
-    actual_without_forecast = eligible_keys.merge(matched_keys, on=["article", "week_end"], how="left", indicator=True)
+    matched_keys = comparison[["article", "week_end", "reporting_month"]].drop_duplicates()
+    eligible_keys = eligible_actuals[["article", "week_end", "reporting_month", "actual_qty"]].drop_duplicates()
+    matched_actuals = eligible_keys.merge(matched_keys, on=["article", "week_end", "reporting_month"], how="inner")
+    actual_without_forecast = eligible_keys.merge(
+        matched_keys,
+        on=["article", "week_end", "reporting_month"],
+        how="left",
+        indicator=True,
+    )
     actual_without_forecast = actual_without_forecast.loc[actual_without_forecast["_merge"] == "left_only"]
 
-    actual_keys = eligible_actuals[["article", "week_end"]].drop_duplicates()
-    forecast_without_actual = forecasts.merge(actual_keys, on=["article", "week_end"], how="left", indicator=True)
+    actual_keys = eligible_actuals[["article", "week_end", "reporting_month"]].drop_duplicates()
+    forecast_without_actual = forecasts.merge(
+        actual_keys,
+        on=["article", "week_end", "reporting_month"],
+        how="left",
+        indicator=True,
+    )
     forecast_without_actual = forecast_without_actual.loc[forecast_without_actual["_merge"] == "left_only"]
 
     return pd.DataFrame(
@@ -104,20 +131,26 @@ def run_pipeline(
     tolerance: float = 0.2,
     selection_rule: str = PRIMARY_SELECTION_RULE,
     fixed_lag_days: int | None = None,
+    reporting_month: str | None = None,
 ) -> PipelineResult:
     if selection_rule not in SUPPORTED_SELECTION_RULES:
         raise ValueError(f"selection_rule must be one of {SUPPORTED_SELECTION_RULES}")
 
     loaded = load_data(forecast_dir=forecast_dir, actual_file=actual_file)
     eligible_actuals = _select_eligible_actuals(loaded.actuals, loaded.forecasts)
-    selected_comparison, all_eligible_matches = _select_vintages(
+    eligible_actuals, scoped_forecasts = _filter_reporting_month(
+        actuals=eligible_actuals,
         forecasts=loaded.forecasts,
+        reporting_month=reporting_month,
+    )
+    selected_comparison, all_eligible_matches = _select_vintages(
+        forecasts=scoped_forecasts,
         actuals=eligible_actuals,
         selection_rule=selection_rule,
         fixed_lag_days=fixed_lag_days,
     )
 
-    coverage_report = _build_coverage_report(eligible_actuals, selected_comparison, loaded.forecasts)
+    coverage_report = _build_coverage_report(eligible_actuals, selected_comparison, scoped_forecasts)
     metric_tables = build_metric_tables(selected_comparison, eligible_actuals, tolerance)
 
     quality_report = {
@@ -132,6 +165,7 @@ def run_pipeline(
         "selection_rule": selection_rule,
         "fixed_lag_days": fixed_lag_days,
         "bucket": WEEK_BUCKET,
+        "reporting_month": reporting_month,
     }
 
     manifest = {
@@ -142,6 +176,7 @@ def run_pipeline(
         "bucket": WEEK_BUCKET,
         "selection_rule": selection_rule,
         "fixed_lag_days": fixed_lag_days,
+        "reporting_month": reporting_month,
         "tolerance": tolerance,
         "actual_reference": {
             "date_field_alias": "date_livraison_demandee",
@@ -155,6 +190,7 @@ def run_pipeline(
     metric_tables["metrics_global"].to_csv(output_dir / "metrics_global.csv", index=False)
     metric_tables["metrics_by_article"].to_csv(output_dir / "metrics_by_article.csv", index=False)
     metric_tables["metrics_by_horizon"].to_csv(output_dir / "metrics_by_horizon.csv", index=False)
+    metric_tables["metrics_by_month"].to_csv(output_dir / "metrics_by_month.csv", index=False)
     metric_tables["metrics_by_snapshot"].to_csv(output_dir / "metrics_by_snapshot.csv", index=False)
     coverage_report.to_csv(output_dir / "coverage_report.csv", index=False)
     (output_dir / "quality_report.json").write_text(
@@ -171,6 +207,7 @@ def run_pipeline(
         metrics_global=metric_tables["metrics_global"],
         metrics_by_article=metric_tables["metrics_by_article"],
         metrics_by_horizon=metric_tables["metrics_by_horizon"],
+        metrics_by_month=metric_tables["metrics_by_month"],
         metrics_by_snapshot=metric_tables["metrics_by_snapshot"],
         coverage_report=coverage_report,
         quality_report=quality_report,
